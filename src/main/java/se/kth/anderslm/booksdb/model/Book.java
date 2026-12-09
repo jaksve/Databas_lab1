@@ -19,6 +19,7 @@ public class Book
 
     private final ArrayList<Author> authors;
     private final ArrayList<Genre> genres;
+    private ArrayList <Rating> ratings;
 
     public Book(int bookId, String isbn, String title,
                 LocalDate published, List<Author> authors,

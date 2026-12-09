@@ -28,6 +28,8 @@ public interface IBooksDb {
     void connect() throws ConnectionException;
     
     void disconnect() throws ConnectionException;
+
+    void addRating (int rating, Book book) throws InsertException;
     
     List<Book> findBooksByTitle(String title) throws SelectException;
 
@@ -41,7 +43,7 @@ public interface IBooksDb {
 
     int addBook(Book book) throws InsertException;
 
-    void deleteBoook(int bookId);
+    void deleteBook(int bookId);
 
     //For testing
 

@@ -55,6 +55,25 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
     }
 
     @Override
+    public void addRating(int rating, Book book) throws InsertException{
+        try {
+            ensureConnected();
+        } catch (SQLException e)
+        {
+            throw new InsertException("error connecting to database: ",e);
+        }
+        String sql = "INSERT INTO library.t_user_rating (bno,uno,rating) VALUES (?, 4, ?)"; //default user (uno = 4) hardcoded.
+        try (PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, book.getBookId());
+            ps.setInt(2, rating);   // LocalDate -> java.sql.Date
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new InsertException("addRating failed for: " + book.getTitle(), e);
+        }
+
+    }
+
+    @Override
     public List<Book> findBooksByTitle(String title) throws SelectException {
         try {
             ensureConnected();
@@ -195,15 +214,156 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
         }
         return books;                                          // actually return the results
     }
-
     @Override
-    public List<Book> findBooksByAuthor(String authorName) {
-        return List.of();
+    public List<Book> findBooksByAuthor(String authorName) throws SelectException {
+        try {
+            ensureConnected();
+        } catch (SQLException e)
+        {
+            throw new SelectException("error connecting to database: ",e);
+        }
+        String sql = """
+    SELECT b.bno, b.isbn, b.title, b.publish_date, a.name AS author_name, g.genre_name, a.ano,a.dob,g.gno
+    FROM library.T_Book b
+    LEFT JOIN library.T_Book_Author ba ON ba.bno = b.bno
+    LEFT JOIN library.T_Author a        ON a.ano = ba.ano
+    LEFT JOIN library.T_Book_Genre bg   ON bg.bno = b.bno
+    LEFT JOIN library.T_Genre g          ON g.gno = bg.gno
+    WHERE b.bno IN (
+        SELECT ba2.bno
+        FROM library.T_Book_Author ba2
+        JOIN library.T_Author a2 ON a2.ano = ba2.ano
+        WHERE a2.name ILIKE ? ESCAPE '\\'
+    )
+    ORDER BY b.bno
+    """;
+
+        List<Book> books = new ArrayList<>();
+
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+
+            ps.setString(1, "%" + escapeLike(authorName) + "%");   // substring match, parameter bound safely
+
+            try (ResultSet rs = ps.executeQuery()) {           // <-- no argument here
+                while (rs.next()) {                            // <-- advance row by row
+                    int bno = rs.getInt("bno");
+                    String isbn = rs.getString("isbn");
+                    String bTitle = rs.getString("title");
+
+                    LocalDate publishDate = rs.getObject("publish_date",LocalDate.class);
+                    LocalDate dob = rs.getObject("dob", LocalDate.class);
+
+                    int authorId = rs.getInt("ano");
+                    String aName = rs.getString("author_name");
+                    int genreId = rs.getInt("gno");
+                    String genreName = rs.getString("genre_name");
+                    Author author = new Author(authorId, aName, dob);
+                    Genre genre = new Genre(genreId, genreName);
+
+                    boolean contained = false;
+                    for (Book b : books) {
+                        if (isbn.equals(b.getIsbn())) {
+                            contained = true;
+                            if (aName != null && !b.hasAuthor(author))
+                                b.addAuthor(author);
+                            if (genreName != null && !b.hasGenre(genre))
+                                b.addGenre(genre);
+                        }
+                    }
+                    if (!contained) {
+                        List<Author> authorList;
+                        List<Genre> genreList;
+                        if (aName != null)
+                        {authorList = List.of(author);} else {authorList = Collections.emptyList();}
+                        if (genreName != null)
+                        {genreList = List.of(genre);} else {genreList = Collections.emptyList();}
+
+                        books.add(new Book(
+                                rs.getInt("bno"),
+                                rs.getString("isbn"),
+                                rs.getString("title"),
+                                rs.getDate("publish_date").toLocalDate(),
+                                authorList, genreList));
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            throw new SelectException("findBooksByAuthor failed for: " + authorName, e);
+        }
+        return books;
     }
 
     @Override
-    public List<Book> findBooksByGenre(String genreName) {
-        return List.of();
+    public List<Book> findBooksByGenre(String genreName) throws SelectException {
+        try {
+            ensureConnected();
+        } catch (SQLException e)
+        {
+            throw new SelectException("error connecting to database: ",e);
+        }
+        String sql = """
+    SELECT b.bno, b.isbn, b.title, b.publish_date, a.name AS author_name, g.genre_name, a.ano,a.dob,g.gno
+    FROM library.T_Book b
+    LEFT JOIN library.T_Book_Author ba ON ba.bno = b.bno
+    LEFT JOIN library.T_Author a        ON a.ano = ba.ano
+    LEFT JOIN library.T_Book_Genre bg   ON bg.bno = b.bno
+    LEFT JOIN library.T_Genre g          ON g.gno = bg.gno
+    WHERE b.bno IN (
+        SELECT bg2.bno
+        FROM library.T_Book_Genre bg2
+        JOIN library.T_Genre g2 ON g2.gno = bg2.gno
+        WHERE g2.genre_name ILIKE ? ESCAPE '\\'
+    )
+    ORDER BY b.bno
+    """;
+        List<Book> books = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, "%" + escapeLike(genreName) + "%");   // substring match, parameter bound safely
+
+            try (ResultSet rs = ps.executeQuery()) {           // <-- no argument here
+                while (rs.next()) {                            // <-- advance row by row
+                    int bno = rs.getInt("bno");
+                    String isbn = rs.getString("isbn");
+                    String bTitle = rs.getString("title");
+                    LocalDate publishDate = rs.getDate("publish_date").toLocalDate();
+                    LocalDate dob = rs.getObject("dob", LocalDate.class);
+                    int authorId = rs.getInt("ano");
+                    String authorName = rs.getString("author_name");
+                    int genreId = rs.getInt("gno");
+                    String gName = rs.getString("genre_name");
+                    Author author = new Author(authorId, authorName, dob);
+                    Genre genre = new Genre(genreId, gName);
+                    boolean contained = false;
+                    for (Book b : books) {
+                        if (isbn.equals(b.getIsbn())) {
+                            contained = true;
+                            if (authorName != null && !b.hasAuthor(author))
+                                b.addAuthor(author);
+                            if (gName != null && !b.hasGenre(genre))
+                                b.addGenre(genre);
+                        }
+                    }
+                    if (!contained) {
+                        List<Author> authorList;
+                        List<Genre> genreList;
+                        if (authorName != null)
+                        {authorList = List.of(author);} else {authorList = Collections.emptyList();}
+                        if (gName != null)
+                        {genreList = List.of(genre);} else {genreList = Collections.emptyList();}
+
+                        books.add(new Book(
+                                rs.getInt("bno"),
+                                rs.getString("isbn"),
+                                rs.getString("title"),
+                                rs.getDate("publish_date").toLocalDate(),
+                                authorList, genreList));
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            throw new SelectException("findBooksByGenre failed for: " + genreName, e);
+        }
+        return books;
     }
 
     @Override
@@ -250,9 +410,9 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
         }
         if (authors == null || authors.isEmpty()) return;
 
-        String findAuthor  = "SELECT ano FROM library.t_author WHERE name = $1";
-        String insertAuthor = "INSERT INTO library.t_author (name, dob) VALUES ($1, $2)";
-        String linkBook    = "INSERT INTO library.t_book_author (bno, ano) VALUES ($1, $2) ON CONFLICT DO NOTHING";
+        String findAuthor  = "SELECT ano FROM library.t_author WHERE name = ?";
+        String insertAuthor = "INSERT INTO library.t_author (name, dob) VALUES (?, ?)";
+        String linkBook    = "INSERT INTO library.t_book_author (bno, ano) VALUES (?, ?) ON CONFLICT DO NOTHING";
 
         try {
             for (Author author : authors) {
@@ -297,9 +457,9 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
         }
         if (genres == null || genres.isEmpty()) return;
 
-        String findGenre   = "SELECT gno FROM library.t_genre WHERE genre_name = $1";
-        String insertGenre = "INSERT INTO library.t_genre (genre_name) VALUES ($1) RETURNING gno";
-        String linkBook    = "INSERT INTO library.t_book_genre (bno, gno) VALUES ($1, $2) ON CONFLICT DO NOTHING";
+        String findGenre   = "SELECT gno FROM library.t_genre WHERE genre_name = ?";
+        String insertGenre = "INSERT INTO library.t_genre (genre_name) VALUES (?) RETURNING gno";
+        String linkBook    = "INSERT INTO library.t_book_genre (bno, gno) VALUES (?, ?) ON CONFLICT DO NOTHING";
 
 
         try {
@@ -338,7 +498,7 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
     }
 
     @Override
-    public void deleteBoook(int bookId) {
+    public void deleteBook(int bookId) {
         String sql = "DELETE FROM library.T_Book WHERE bno = "+bookId;
 
     }

@@ -74,6 +74,11 @@ public class BooksDbMockImpl implements IBooksDb {
     }
 
     @Override
+    public void addRating(int rating, Book book) throws InsertException {
+
+    }
+
+    @Override
     public List<Book> findBooksByTitle(String title)
             throws SelectException {
         List<Book> result = new ArrayList<>();
@@ -100,23 +105,13 @@ public class BooksDbMockImpl implements IBooksDb {
     }
 
     @Override
-    public List<Book> findBooksByAuthor(String authorName) {
-        return List.of();
-    }
-
-    @Override
-    public List<Book> findBooksByGenre(String genreName) {
-        return List.of();
-    }
-
-    @Override
     public int addBook(Book book) throws InsertException {
         // not implemented in mock implementation
         throw new InsertException("addBook is not supported by the mock implementation");
     }
 
     @Override
-    public void deleteBoook(int bookId) {
+    public void deleteBook(int bookId) {
         // not implemented in mock implementation
     }
 
