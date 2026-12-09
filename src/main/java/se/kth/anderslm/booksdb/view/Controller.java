@@ -5,6 +5,7 @@ import se.kth.anderslm.booksdb.model.Book;
 import se.kth.anderslm.booksdb.model.IBooksDb;
 import se.kth.anderslm.booksdb.model.SearchMode;
 import se.kth.anderslm.booksdb.model.exceptions.ConnectionException;
+import se.kth.anderslm.booksdb.model.exceptions.InsertException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,49 +18,61 @@ import static javafx.scene.control.Alert.AlertType.*;
  *
  * @author anderslm@kth.se
  */
-public class Controller {
+public class Controller
+{
 
     private final BooksView booksView; // view
     private final IBooksDb booksDb; // model
 
-    public Controller(IBooksDb booksDb, BooksView booksView) {
+    public Controller(IBooksDb booksDb, BooksView booksView)
+    {
         this.booksDb = booksDb;
         this.booksView = booksView;
     }
 
-    protected void onConnectSelected() {
-        try {
+    protected void onConnectSelected()
+    {
+        try
+        {
             booksDb.connect();
             // also, enable relevant menu items
-            booksView.showAlertAndWait(
-                    "Fake connection established\nA real connection is note yet implemented", CONFIRMATION);
+            booksView.showAlertAndWait("Connection established", CONFIRMATION);
         }
-        catch(ConnectionException ce) {
-            booksView.showAlertAndWait("Could not connect to the database", ERROR);
-        }
+
+        catch(ConnectionException ce)
+        { booksView.showAlertAndWait("Could not connect to the database", ERROR); }
     }
 
     protected void onDisconnectSelected() {
-        try {
-            booksDb.connect();
+        try
+        {
+            booksDb.disconnect();
             // also, disable relevant menu items
-            booksView.showAlertAndWait("The fake connection is closed", CONFIRMATION);
+            booksView.showAlertAndWait("Disconnected", CONFIRMATION);
         }
-        catch(ConnectionException ce) {
+
+        catch(ConnectionException ce)
+        {
             booksView.showAlertAndWait("Error when closing connection", ERROR);
         }
     }
 
-    protected void onExitSelected() {
+    protected void onExitSelected()
+    {
         onDisconnectSelected();
         Platform.exit(); // terminate application
     }
 
-    protected void onSearchSelected(String searchFor, SearchMode mode) {
-        try {
-            if (searchFor != null && searchFor.length() > 1) {
+    protected void onSearchSelected(String searchFor, SearchMode mode)
+    {
+        try
+        {
+            if (searchFor != null && !searchFor.isBlank())
+            {
                 List<Book> result = null;
-                switch (mode) {
+
+                switch (mode)
+                {
                     case Title:
                         result = booksDb.findBooksByTitle(searchFor);
                         break;
@@ -69,21 +82,49 @@ public class Controller {
                     case Author:
                         result = booksDb.findBooksByAuthor(searchFor);
                         break;
+
+                    case Rating:
+                        try
+                        { result = booksDb.findBooksByRating(Integer.parseInt(searchFor)); }
+
+                        catch (NumberFormatException e)
+                        { booksView.showAlertAndWait("Enter a valid rating!", WARNING); return;}
+
+                        break;
+
+                    case Genre:
+                        result = booksDb.findBooksByGenre(searchFor);
+                        break;
+
+
                     default:
                         result= new ArrayList<>();
                 }
-                if (result == null || result.isEmpty()) {
-                    booksView.showAlertAndWait(
-                            "No results found.", INFORMATION);
-                } else {
-                    booksView.displayBooks(result);
-                }
-            } else {
-                booksView.showAlertAndWait(
-                        "Enter a search string!", WARNING);
+
+                if (result == null || result.isEmpty())
+                { booksView.showAlertAndWait("No results found.", INFORMATION);}
+
+                else { booksView.displayBooks(result); }
             }
-        } catch (Exception e) {
-            booksView.showAlertAndWait("Database error.",ERROR);
+
+            else
+            { booksView.showAlertAndWait("Enter a search string!", WARNING); }
+        }
+
+        catch (Exception e)
+        { booksView.showAlertAndWait("Database error.",ERROR);}
+    }
+
+    protected void onAddBookSelected(Book book)
+    {
+        try
+        {
+            int bookId = booksDb.addBook(book);
+
+            booksView.showAlertAndWait("Book added! ID: " + bookId, INFORMATION);
+        }
+        catch (InsertException e)
+        {booksView.showAlertAndWait("Could not add book", ERROR);
         }
     }
 
