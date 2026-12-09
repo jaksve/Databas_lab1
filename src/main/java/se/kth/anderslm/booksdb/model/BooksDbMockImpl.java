@@ -6,6 +6,7 @@
 package se.kth.anderslm.booksdb.model;
 
 import se.kth.anderslm.booksdb.model.exceptions.ConnectionException;
+import se.kth.anderslm.booksdb.model.exceptions.InsertException;
 import se.kth.anderslm.booksdb.model.exceptions.SelectException;
 
 import java.sql.Connection;
@@ -81,6 +82,17 @@ public class BooksDbMockImpl implements IBooksDb {
             }
         }
         return result;
+    }
+
+    @Override
+    public int addBook(Book book) throws InsertException {
+        // not implemented in mock implementation
+        throw new InsertException("addBook is not supported by the mock implementation");
+    }
+
+    @Override
+    public void deleteBoook(int bookId) {
+        // not implemented in mock implementation
     }
 
     // mock data, use when testing the user interface and (parts of) the controller

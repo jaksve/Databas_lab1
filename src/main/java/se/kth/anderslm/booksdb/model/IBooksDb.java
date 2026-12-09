@@ -1,6 +1,7 @@
 package se.kth.anderslm.booksdb.model;
 
 import se.kth.anderslm.booksdb.model.exceptions.ConnectionException;
+import se.kth.anderslm.booksdb.model.exceptions.InsertException;
 import se.kth.anderslm.booksdb.model.exceptions.SelectException;
 
 import java.util.List;
@@ -31,6 +32,10 @@ public interface IBooksDb {
     List<Book> findBooksByTitle(String title) throws SelectException;
 
     List<Book> findBooksByIsbn(String isbn) throws SelectException;
-    
+
+    int addBook(Book book) throws InsertException;
+
+    void deleteBoook(int bookId);
+
     // TODO: Add abstract methods for all inserts, deletes and queries mentioned in the assignment
 }
