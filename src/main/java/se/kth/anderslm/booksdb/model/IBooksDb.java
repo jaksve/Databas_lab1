@@ -33,9 +33,21 @@ public interface IBooksDb {
 
     List<Book> findBooksByIsbn(String isbn) throws SelectException;
 
+    List<Book> findBooksByAuthor(String author_name) throws SelectException;
+
+    List<Book> findBooksByGenre(String genre) throws SelectException;
+
+    List<Book> findBooksByRating(int rate) throws SelectException;
+
     int addBook(Book book) throws InsertException;
 
     void deleteBoook(int bookId);
+
+    //For testing
+
+    List<Author> getAllAuthors() throws SelectException;
+
+    List<Genre> getAllGenres() throws SelectException;
 
     // TODO: Add abstract methods for all inserts, deletes and queries mentioned in the assignment
 }

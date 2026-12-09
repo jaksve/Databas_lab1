@@ -49,6 +49,21 @@ public class BooksDbMockImpl implements IBooksDb {
     }
 
     @Override
+    public List<Book> findBooksByAuthor(String author_name) throws SelectException {
+        return List.of();
+    }
+
+    @Override
+    public List<Book> findBooksByGenre(String genre) throws SelectException {
+        return List.of();
+    }
+
+    @Override
+    public List<Book> findBooksByRating(int rate) throws SelectException {
+        return List.of();
+    }
+
+    @Override
     public void disconnect() throws ConnectionException {
         // not used in mock implementation
         try {
