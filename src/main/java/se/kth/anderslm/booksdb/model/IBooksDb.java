@@ -33,6 +33,9 @@ public interface IBooksDb {
 
     List<Book> findBooksByIsbn(String isbn) throws SelectException;
 
+    List<Book> findBooksByAuthor(String authorName);
+    List<Book> findBooksByGenre (String genreName);
+
     int addBook(Book book) throws InsertException;
 
     void deleteBoook(int bookId);

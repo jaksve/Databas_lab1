@@ -3,6 +3,7 @@ package se.kth.anderslm.booksdb;
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
+import se.kth.anderslm.booksdb.model.BooksDbPostgreSQLImpl;
 import se.kth.anderslm.booksdb.model.IBooksDb;
 import se.kth.anderslm.booksdb.model.BooksDbMockImpl;
 import se.kth.anderslm.booksdb.view.BooksView;
@@ -12,7 +13,8 @@ import java.io.IOException;
 public class Main extends Application {
     @Override
     public void start(Stage primaryStage) throws IOException {
-        IBooksDb booksDb = new BooksDbMockImpl(); // model
+        //IBooksDb booksDb = new BooksDbMockImpl(); // model
+        IBooksDb booksDb = new BooksDbPostgreSQLImpl(); // model
         BooksView booksView = new BooksView(booksDb); // also creates a controller
         // Don't forget to connect to the db, somewhere...
 

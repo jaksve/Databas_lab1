@@ -18,6 +18,7 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
     private String password = System.getenv("BOOKSDB_PASSWORD");
 
     private Connection connection = null;
+    private Object system;
 
     @Override
     public void connect() throws ConnectionException
@@ -25,11 +26,16 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
         try
         {
             if (connection == null || connection.isClosed())
-             { connection = DriverManager.getConnection(serverURL,username,password);}
+             {
+                 connection = DriverManager.getConnection(serverURL,username,password);
+               System.out.println(connection.toString());
+             }
         }
 
         catch (SQLException e)
-        { throw new ConnectionException("Can't connect to server.", e); }
+        {
+                e.printStackTrace();
+             new ConnectionException("Can't connect to server.", e); }
 
     }
 
@@ -56,6 +62,7 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
         {
            throw new SelectException("error connecting to database: ",e);
         }
+
         String sql = """
     SELECT b.bno, b.isbn, b.title, b.publish_date, a.name AS author_name, g.genre_name, a.ano,a.dob,g.gno
     FROM library.T_Book b
@@ -77,14 +84,14 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
                     String isbn = rs.getString("isbn");
                     String bTitle = rs.getString("title");
                     LocalDate publishDate = rs.getDate("publish_date").toLocalDate();
-                    LocalDate dob = LocalDate.parse(rs.getString("dob"));
+                    LocalDate dob = rs.getObject("dob", LocalDate.class);
                     int authorId = rs.getInt("ano");
                     String authorName = rs.getString("author_name");
                     int genreId = rs.getInt("gno");
                     String genreName = rs.getString("genre_name");
                     Author author =new Author(authorId,authorName,dob);
                     Genre genre = new Genre(genreId,genreName);
-
+                    System.out.println(author.getAuthorName());
                     boolean contained = false;
                     for (Book b : books) {
                         if (isbn.equals(b.getIsbn())) {
@@ -93,7 +100,6 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
                                 b.addAuthor(author);
                             if(!b.hasGenre(genre))
                                 b.addGenre(genre);
-                            System.out.println("author found: " + author);
                         }
                     }
                     if (!contained) {
@@ -101,8 +107,9 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
                         List<Genre> genreList;
                         if (genre.getGenreName() != null)
                         {genreList = List.of(genre);} else {genreList = Collections.emptyList();}
-                        if (genre != null)
+                        if (author.getAuthorName() != null)
                         {authorList = List.of(author);} else {authorList = Collections.emptyList();}
+
                         books.add(new Book(
                                 rs.getInt("bno"),
                                 rs.getString("isbn"),
@@ -147,7 +154,7 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
                     String bisbn = rs.getString("isbn");
                     String Title = rs.getString("title");
                     LocalDate publishDate = rs.getDate("publish_date").toLocalDate();
-                    LocalDate dob = LocalDate.parse(rs.getString("dob"));
+                    LocalDate dob = rs.getObject("dob", LocalDate.class);
                     int authorId = rs.getInt("ano");
                     String authorName = rs.getString("author_name");
                     int genreId = rs.getInt("gno");
@@ -187,6 +194,16 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
             throw new SelectException("findBooksByIsbn failed for: " + isbn, e);
         }
         return books;                                          // actually return the results
+    }
+
+    @Override
+    public List<Book> findBooksByAuthor(String authorName) {
+        return List.of();
+    }
+
+    @Override
+    public List<Book> findBooksByGenre(String genreName) {
+        return List.of();
     }
 
     @Override

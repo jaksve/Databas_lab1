@@ -67,7 +67,7 @@ public class Controller {
                         result = booksDb.findBooksByIsbn(searchFor);
                         break;
                     case Author:
-                        // ...
+                        result = booksDb.findBooksByAuthor(searchFor);
                         break;
                     default:
                         result= new ArrayList<>();
