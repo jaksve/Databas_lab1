@@ -67,7 +67,7 @@ public class Controller
     {
         try
         {
-            if (searchFor != null && searchFor.isBlank())
+            if (searchFor != null && !searchFor.isBlank())
             {
                 List<Book> result = null;
 
@@ -94,6 +94,7 @@ public class Controller
 
                     case Genre:
                         result = booksDb.findBooksByGenre(searchFor);
+                        break;
 
 
                     default:

@@ -30,71 +30,8 @@ import java.util.List;
  * @author anderslm@kth.se
  */
 
-private void showAddBookDialog(Controller controller)
+public class BooksView extends VBox
 {
-    Dialog<ButtonType> dialog = new Dialog<>();
-    dialog.setTitle("Add Book");
-
-    TextField titleField = new TextField();
-    TextField isbnField = new TextField();
-    DatePicker publishedField = new DatePicker();
-
-    ComboBox<Author> authorBox = new ComboBox<>();
-    ComboBox<Genre> genreBox = new ComboBox<>();
-
-    // Temporary test data
-    authorBox.getItems().addAll(
-            new Author("Geordie Greep", LocalDate.of(1970, 2, 3)),
-            new Author("Karl Ove Knausgård", LocalDate.of(1969, 12, 6)) );
-
-    genreBox.getItems().addAll(
-            new Genre("Poetry"),
-            new Genre("Cooking"),
-            new Genre("Dungeon Novel")
-    );
-
-    VBox content = new VBox(10);
-
-    content.getChildren().addAll(
-            new Label("Title"), titleField,
-            new Label("ISBN"), isbnField,
-            new Label("Published"), publishedField,
-            new Label("Author"), authorBox,
-            new Label("Genre"), genreBox
-    );
-
-    dialog.getDialogPane().setContent(content);
-
-    dialog.getDialogPane().getButtonTypes().addAll(
-            ButtonType.OK, ButtonType.CANCEL
-    );
-
-    if (dialog.showAndWait().orElse(ButtonType.CANCEL)
-            == ButtonType.OK)
-    {
-        if (titleField.getText().isBlank() || isbnField.getText().isBlank()
-                || publishedField.getValue() == null
-                || authorBox.getValue() == null
-                || genreBox.getValue() == null)
-        {
-            showAlertAndWait("Fill in all fields!", Alert.AlertType.WARNING);
-            return;
-        }
-
-        Book book = new Book(
-                isbnField.getText(),
-                titleField.getText(),
-                publishedField.getValue()
-        );
-
-        book.addAuthor(authorBox.getValue());
-        book.addGenre(genreBox.getValue());
-
-        controller.onAddBookSelected(book);
-    }
-}
-
-public class BooksView extends VBox {
 
     private TableView<Book> booksTable;
     private ObservableList<Book> booksInTable; // the data backing the table view
@@ -221,7 +158,6 @@ public class BooksView extends VBox {
         MenuItem authorItem = new MenuItem("Author");
         MenuItem genreItem = new MenuItem("Genre");
         MenuItem ratingItem = new MenuItem("Rating");
-        searchMenu.getItems().addAll(titleItem, isbnItem, authorItem);
 
         Menu manageMenu = new Menu("Manage");
         MenuItem addItem = new MenuItem("Add");
@@ -244,4 +180,69 @@ public class BooksView extends VBox {
 
         // TODO: add event handlers ...
     }
+
+    private void showAddBookDialog(Controller controller)
+    {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Add Book");
+
+        TextField titleField = new TextField();
+        TextField isbnField = new TextField();
+        DatePicker publishedField = new DatePicker();
+
+        ComboBox<Author> authorBox = new ComboBox<>();
+        ComboBox<Genre> genreBox = new ComboBox<>();
+
+        // Temporary test data
+        authorBox.getItems().addAll(
+                new Author("Geordie Greep", LocalDate.of(1970, 2, 3)),
+                new Author("Karl Ove Knausgård", LocalDate.of(1969, 12, 6)) );
+
+        genreBox.getItems().addAll(
+                new Genre("Poetry"),
+                new Genre("Cooking"),
+                new Genre("Dungeon Novel")
+        );
+
+        VBox content = new VBox(10);
+
+        content.getChildren().addAll(
+                new Label("Title"), titleField,
+                new Label("ISBN"), isbnField,
+                new Label("Published"), publishedField,
+                new Label("Author"), authorBox,
+                new Label("Genre"), genreBox
+        );
+
+        dialog.getDialogPane().setContent(content);
+
+        dialog.getDialogPane().getButtonTypes().addAll(
+                ButtonType.OK, ButtonType.CANCEL
+        );
+
+        if (dialog.showAndWait().orElse(ButtonType.CANCEL)
+                == ButtonType.OK)
+        {
+            if (titleField.getText().isBlank() || isbnField.getText().isBlank()
+                    || publishedField.getValue() == null
+                    || authorBox.getValue() == null
+                    || genreBox.getValue() == null)
+            {
+                showAlertAndWait("Fill in all fields!", Alert.AlertType.WARNING);
+                return;
+            }
+
+            Book book = new Book(
+                    isbnField.getText(),
+                    titleField.getText(),
+                    publishedField.getValue()
+            );
+
+            book.addAuthor(authorBox.getValue());
+            book.addGenre(genreBox.getValue());
+
+            controller.onAddBookSelected(book);
+        }
+    }
+
 }

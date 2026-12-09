@@ -49,5 +49,7 @@ public interface IBooksDb {
 
     List<Genre> getAllGenres() throws SelectException;
 
+    void rateBook(int bookId, int userId, int rating) throws InsertException;
+
     // TODO: Add abstract methods for all inserts, deletes and queries mentioned in the assignment
 }
