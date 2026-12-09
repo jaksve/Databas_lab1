@@ -207,6 +207,11 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
     }
 
     @Override
+    public List<Book> findBooksByRating(int rate) throws SelectException {
+        return List.of();
+    }
+
+    @Override
     public int addBook(Book book) throws InsertException {
         try {
             ensureConnected();
@@ -335,6 +340,21 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
     @Override
     public void deleteBoook(int bookId) {
         String sql = "DELETE FROM library.T_Book WHERE bno = "+bookId;
+
+    }
+
+    @Override
+    public List<Author> getAllAuthors() throws SelectException {
+        return List.of();
+    }
+
+    @Override
+    public List<Genre> getAllGenres() throws SelectException {
+        return List.of();
+    }
+
+    @Override
+    public void rateBook(int bookId, int userId, int rating) throws InsertException {
 
     }
 
