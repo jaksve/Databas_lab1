@@ -27,6 +27,10 @@ public class Controller
     private final BooksView booksView; // view
     private final IBooksDb booksDb; // model
 
+    // the last search, so we can run it again after a rating to show the new value
+    private String lastSearchFor = null;
+    private SearchMode lastMode = null;
+
     public Controller(IBooksDb booksDb, BooksView booksView)
     {
         this.booksDb = booksDb;
@@ -43,7 +47,7 @@ public class Controller
         }
 
         catch(ConnectionException ce)
-        {  ce.printStackTrace(); booksView.showAlertAndWait("Could not connect to the database", ERROR); }
+        { booksView.showAlertAndWait("Could not connect to the database", ERROR); }
     }
 
     protected void onDisconnectSelected() {
@@ -105,9 +109,17 @@ public class Controller
                 }
 
                 if (result == null || result.isEmpty())
-                { booksView.showAlertAndWait("No results found.", INFORMATION);}
+                {
+                    booksView.displayBooks(new ArrayList<>()); // don't keep showing the old result
+                    booksView.showAlertAndWait("No results found.", INFORMATION);
+                }
 
-                else { booksView.displayBooks(result); }
+                else
+                {
+                    booksView.displayBooks(result);
+                    lastSearchFor = searchFor;
+                    lastMode = mode;
+                }
             }
 
             else
@@ -137,6 +149,10 @@ public class Controller
         {
             booksDb.addRating(rating, book);
             booksView.showAlertAndWait("You rated \"" + book.getTitle() + "\" with " + rating, INFORMATION);
+
+            // run the last search again, so the Rating column shows the new rating
+            if (lastSearchFor != null)
+            { onSearchSelected(lastSearchFor, lastMode); }
         }
         catch (InsertException e)
         { booksView.showAlertAndWait("Could not rate book: " + e.getMessage(), ERROR); }

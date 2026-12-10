@@ -10,19 +10,18 @@ import se.kth.anderslm.booksdb.model.exceptions.ConnectionException;
 import se.kth.anderslm.booksdb.view.BooksView;
 
 import java.io.IOException;
-import java.sql.SQLException;
 
 public class Main extends Application {
     @Override
     public void start(Stage primaryStage) throws IOException {
-        //IBooksDb booksDb = new BooksDbMockImpl(); // model
+        //IBooksDb booksDb = new BooksDbMockImpl(); // model with fake data, for testing the GUI
         IBooksDb booksDb = new BooksDbPostgreSQLImpl(); // model
         BooksView booksView = new BooksView(booksDb); // also creates a controller
-        // Don't forget to connect to the db, somewhere...
+        // the model connects automatically on the first query (or via File > Connect to Db)
 
         Scene scene = new Scene(booksView, 800, 600);
         primaryStage.setTitle("Books Database Client");
-        // add an exit handler to the stage (X)
+        // when the user closes the window with [X], close the database connection
 
         primaryStage.setOnCloseRequest(event ->
         {

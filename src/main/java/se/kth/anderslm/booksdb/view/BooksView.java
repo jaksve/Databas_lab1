@@ -1,5 +1,6 @@
 package se.kth.anderslm.booksdb.view;
 
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
@@ -18,7 +19,7 @@ import se.kth.anderslm.booksdb.model.SearchMode;
 import se.kth.anderslm.booksdb.model.Author;
 import se.kth.anderslm.booksdb.model.Genre;
 
-import java.sql.Date;
+import java.time.LocalDate;
 import java.util.List;
 
 
@@ -100,10 +101,11 @@ public class BooksView extends VBox
         // define columns
         TableColumn<Book, String> titleCol = new TableColumn<>("Title");
         TableColumn<Book, String> isbnCol = new TableColumn<>("ISBN");
-        TableColumn<Book, Date> publishedCol = new TableColumn<>("Published");
+        TableColumn<Book, LocalDate> publishedCol = new TableColumn<>("Published");
         TableColumn<Book, List<Author>> authorsCol = new TableColumn<>("Authors");
         TableColumn<Book, List<Genre>> genresCol = new TableColumn<>("Genres");
-        booksTable.getColumns().addAll(titleCol, isbnCol, publishedCol, authorsCol, genresCol);
+        TableColumn<Book, String> ratingCol = new TableColumn<>("My Rating");
+        booksTable.getColumns().addAll(titleCol, isbnCol, publishedCol, authorsCol, genresCol, ratingCol);
         // give title column some extra space
         titleCol.prefWidthProperty().bind(booksTable.widthProperty().multiply(0.3));
 
@@ -114,6 +116,7 @@ public class BooksView extends VBox
         publishedCol.setCellValueFactory(new PropertyValueFactory<>("published"));
         authorsCol.setCellValueFactory(new PropertyValueFactory<>("authors"));
         genresCol.setCellValueFactory(new PropertyValueFactory<>("genres"));
+        ratingCol.setCellValueFactory(new PropertyValueFactory<>("myRatingText")); // my rating, empty if none
 
         // associate the table view with the data
         booksTable.setItems(booksInTable);
@@ -123,7 +126,10 @@ public class BooksView extends VBox
                 .selectedItemProperty()
                 .addListener((obs, oldBook, newBook) -> {
                     if (newBook != null) {
-                        controller.onBookSelected(newBook);
+                        // show the alert after the mouse click is finished.
+                        // If the alert opens in the middle of the click, the table
+                        // misses the next click after the alert is closed.
+                        Platform.runLater(() -> controller.onBookSelected(newBook));
                     }
                 });
     }
@@ -162,7 +168,7 @@ public class BooksView extends VBox
         MenuItem isbnItem = new MenuItem("ISBN");
         MenuItem authorItem = new MenuItem("Author");
         MenuItem genreItem = new MenuItem("Genre");
-        MenuItem ratingItem = new MenuItem("Rating");
+        MenuItem ratingItem = new MenuItem("My Rating");
 
         Menu manageMenu = new Menu("Manage");
         MenuItem addItem = new MenuItem("Add");
@@ -171,9 +177,7 @@ public class BooksView extends VBox
         MenuItem rateItem = new MenuItem("Rate selected book");
         rateItem.setOnAction(event -> showRatingDialog(controller));
 
-        MenuItem removeItem = new MenuItem("Remove");
-        MenuItem updateItem = new MenuItem("Update");
-        manageMenu.getItems().addAll(addItem, rateItem, removeItem, updateItem);
+        manageMenu.getItems().addAll(addItem, rateItem);
 
         menuBar = new MenuBar();
         menuBar.getMenus().addAll(fileMenu, searchMenu, manageMenu);
@@ -185,8 +189,6 @@ public class BooksView extends VBox
         ratingItem.setOnAction(event -> searchModeBox.setValue(SearchMode.Rating));
 
         searchMenu.getItems().addAll(titleItem, isbnItem, authorItem, genreItem, ratingItem);
-
-        // TODO: add event handlers ...
     }
 
     private void showAddBookDialog(Controller controller)

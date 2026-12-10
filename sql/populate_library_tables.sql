@@ -148,3 +148,88 @@ INSERT INTO T_Genre(genre_name) VALUES
                                     ('Kitchen philosophy'),
                                     ('Database-related suffering'),
                                     ('Psychological cooking');
+
+-- ---------------------------------------------------------------------
+-- Links for the books, authors and genres above.
+-- We match on title and name instead of writing the ids by hand,
+-- so this still works if the ids are different in another database.
+--
+-- 'Mitt liv som en oöppnad burk tonfisk' gets NO author, genre or rating
+-- on purpose. It is used to test that LEFT JOIN still returns a book
+-- with empty lists (the can is unopened, so there is nothing inside).
+-- ---------------------------------------------------------------------
+
+SET search_path TO library;
+
+INSERT INTO T_Book_Author (bno, ano)
+SELECT b.bno, a.ano
+FROM (VALUES
+    ('The Hunger Games 30: Fikapaus',                      'Sigmund Helge'),
+    ('Harry Potter och den försvunna matlådan',            'Lisa Godzilla Hårddisksson'),
+    ('Harry Potter och den försvunna matlådan',            'Anders Andersson Andersson'),
+    ('101 sätt att undvika ögonkontakt med sin granne',    'Hans Olof Ångestlund'),
+    ('Hur man förlorar en diskussion med en mikrovågsugn', 'Karl Marx Johansson'),
+    ('Kanelbullens mörka förflutna',                       'Geordie Greep'),
+    ('Svensk kollektivtrafik: sorgens fem faser',          'Astrid Linuxgren'),
+    ('Svensk kollektivtrafik: sorgens fem faser',          'Hans Olof Ångestlund'),
+    ('Fem skäl till att din katt inte respekterar dig. Nummer tre är personlig!', 'Karl Ove Knausgård'),
+    ('Den gamle mannen och parkeringsboten',               'Göran NULL Persson'),
+    ('Jag gick till IKEA för en lampa och kom hem med ett nytt liv', 'Karl Ove Knausgård'),
+    ('Hur man överlever ett grupparbete utan att bli efterlyst', 'Greta Transaktionsson'),
+    ('Hur man överlever ett grupparbete utan att bli efterlyst', 'Bengt von Databas'),
+    ('Hur man överlever ett grupparbete utan att bli efterlyst', 'Astrid Linuxgren'),
+    ('Poesi för människor som inte orkar läsa',            'Lisa Godzilla Hårddisksson'),
+    ('30 ännu tråkigare mackor: den efterlängtade uppföljaren', 'Geordie Greep'),
+    ('PostgreSQL och andra orsaker till sömnbrist',        'Bengt von Databas'),
+    ('PostgreSQL och andra orsaker till sömnbrist',        'Greta Transaktionsson')
+) AS link(title, author_name)
+JOIN T_Book b   ON b.title = link.title
+JOIN T_Author a ON a.name = link.author_name;
+
+INSERT INTO T_Book_Genre (bno, gno)
+SELECT b.bno, g.gno
+FROM (VALUES
+    ('The Hunger Games 30: Fikapaus',                      'Cooking'),
+    ('The Hunger Games 30: Fikapaus',                      'Kitchen philosophy'),
+    ('Harry Potter och den försvunna matlådan',            'Psychological horror'),
+    ('Harry Potter och den försvunna matlådan',            'Cooking'),
+    ('101 sätt att undvika ögonkontakt med sin granne',    'Scandinavian social anxiety'),
+    ('Hur man förlorar en diskussion med en mikrovågsugn', 'Kitchen philosophy'),
+    ('Hur man förlorar en diskussion med en mikrovågsugn', 'Existential crisis'),
+    ('Kanelbullens mörka förflutna',                       'Psychological cooking'),
+    ('Kanelbullens mörka förflutna',                       'Unnecessary autobiography'),
+    ('Svensk kollektivtrafik: sorgens fem faser',          'Public transport horror'),
+    ('Svensk kollektivtrafik: sorgens fem faser',          'Existential crisis'),
+    ('Fem skäl till att din katt inte respekterar dig. Nummer tre är personlig!', 'Scandinavian social anxiety'),
+    ('Den gamle mannen och parkeringsboten',               'Existential crisis'),
+    ('Jag gick till IKEA för en lampa och kom hem med ett nytt liv', 'Unnecessary autobiography'),
+    ('Jag gick till IKEA för en lampa och kom hem med ett nytt liv', 'Existential crisis'),
+    ('Hur man överlever ett grupparbete utan att bli efterlyst', 'Academic trauma'),
+    ('Hur man överlever ett grupparbete utan att bli efterlyst', 'Scandinavian social anxiety'),
+    ('Poesi för människor som inte orkar läsa',            'Poetry'),
+    ('Poesi för människor som inte orkar läsa',            'Wordless Poetry'),
+    ('30 ännu tråkigare mackor: den efterlängtade uppföljaren', 'Dungeon Novel'),
+    ('30 ännu tråkigare mackor: den efterlängtade uppföljaren', 'Cooking'),
+    ('PostgreSQL och andra orsaker till sömnbrist',        'Database-related suffering'),
+    ('PostgreSQL och andra orsaker till sömnbrist',        'Academic trauma')
+) AS link(title, genre_name)
+JOIN T_Book b  ON b.title = link.title
+JOIN T_Genre g ON g.genre_name = link.genre_name;
+
+-- Ratings 1-5. Some books get ratings from several users, some get none.
+INSERT INTO T_User_Rating (bno, uno, rating)
+SELECT b.bno, u.uno, r.rating
+FROM (VALUES
+    ('PostgreSQL och andra orsaker till sömnbrist',        'Hooba Stankgård',   5),
+    ('PostgreSQL och andra orsaker till sömnbrist',        'Kjell Attack',      4),
+    ('PostgreSQL och andra orsaker till sömnbrist',        'Eminem Rappareson', 5),
+    ('Hur man överlever ett grupparbete utan att bli efterlyst', 'Kjell Attack', 3),
+    ('Hur man överlever ett grupparbete utan att bli efterlyst', 'Hooba Stankgård', 2),
+    ('29 ganska tråkiga mackor',                           'Kjell Attack',      1),
+    ('30 ännu tråkigare mackor: den efterlängtade uppföljaren', 'Eminem Rappareson', 1),
+    ('Jag gick till IKEA för en lampa och kom hem med ett nytt liv', 'Hooba Stankgård', 4),
+    ('Kanelbullens mörka förflutna',                       'Kjell Attack',      5),
+    ('Svensk kollektivtrafik: sorgens fem faser',          'Eminem Rappareson', 3)
+) AS r(title, user_name, rating)
+JOIN T_Book b ON b.title = r.title
+JOIN T_User u ON u.name = r.user_name;
