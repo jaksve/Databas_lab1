@@ -40,11 +40,12 @@ WHERE b.title = 'Fem idol-deltagare som kan ha mördat palme. Nummer fyra kommer
 
 
 
-INSERT INTO T_User(name,dob) VALUES ('Hooba Stankgård',DATE '1970-02-03');
-INSERT INTO T_User(name,dob) VALUES ('Eminem Rappareson',DATE '1970-02-03');
-INSERT INTO T_User(name,dob) VALUES ('Kjell Attack',DATE '1970-02-03');
--- used by the client application for ratings (grade G has no login)
-INSERT INTO T_User(name,dob) VALUES ('Guest',DATE '2000-01-01');
+-- Test users. The password is the username + 123, for example hooba / hooba123.
+-- We only store a hash of the password, made by public.crypt().
+INSERT INTO T_User(name,dob,username,password_hash) VALUES ('Hooba Stankgård',DATE '1970-02-03','hooba',public.crypt('hooba123',public.gen_salt('bf')));
+INSERT INTO T_User(name,dob,username,password_hash) VALUES ('Eminem Rappareson',DATE '1970-02-03','eminem',public.crypt('eminem123',public.gen_salt('bf')));
+INSERT INTO T_User(name,dob,username,password_hash) VALUES ('Kjell Attack',DATE '1970-02-03','kjell',public.crypt('kjell123',public.gen_salt('bf')));
+INSERT INTO T_User(name,dob,username,password_hash) VALUES ('Guest',DATE '2000-01-01','guest',public.crypt('guest123',public.gen_salt('bf')));
 
 
 INSERT INTO T_User_Rating(uno, bno,rating)

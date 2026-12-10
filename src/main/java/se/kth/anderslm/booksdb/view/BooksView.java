@@ -1,6 +1,5 @@
 package se.kth.anderslm.booksdb.view;
 
-import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
@@ -18,6 +17,7 @@ import se.kth.anderslm.booksdb.model.SearchMode;
 
 import se.kth.anderslm.booksdb.model.Author;
 import se.kth.anderslm.booksdb.model.Genre;
+import se.kth.anderslm.booksdb.model.User;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -39,8 +39,18 @@ public class BooksView extends VBox
     private ComboBox<SearchMode> searchModeBox;
     private TextField searchField;
     private Button searchButton;
+    private Label userLabel;   // shows who is logged in
 
     private MenuBar menuBar;
+
+    // menu items that are only enabled when someone is logged in (or logged out)
+    private MenuItem loginItem;
+    private MenuItem logoutItem;
+    private MenuItem addItem;
+    private MenuItem addAuthorItem;
+    private MenuItem removeItem;
+    private MenuItem rateItem;
+    private MenuItem reviewItem;
 
     public BooksView(IBooksDb booksDb) {
         final Controller controller = new Controller(booksDb, this);
@@ -59,6 +69,35 @@ public class BooksView extends VBox
     }
 
     /**
+     * Removes a book from the table, after it was deleted from the database.
+     */
+    public void removeBookFromTable(Book book) {
+        booksInTable.remove(book);
+    }
+
+    /**
+     * Shows who is logged in, and enables the menu items that need a login.
+     * @param user the user who is logged in, or null if nobody is
+     */
+    public void showLoggedInUser(User user) {
+        boolean loggedIn = user != null;
+
+        if (loggedIn) {
+            userLabel.setText("Logged in as " + user.getName() + " (" + user.getUsername() + ")");
+        } else {
+            userLabel.setText("Not logged in");
+        }
+
+        loginItem.setDisable(loggedIn);
+        logoutItem.setDisable(!loggedIn);
+        addItem.setDisable(!loggedIn);
+        addAuthorItem.setDisable(!loggedIn);
+        removeItem.setDisable(!loggedIn);
+        rateItem.setDisable(!loggedIn);
+        reviewItem.setDisable(!loggedIn);
+    }
+
+    /**
      * Notify user on input error or exceptions.
      *
      * @param msg  the message
@@ -67,6 +106,7 @@ public class BooksView extends VBox
     protected void showAlertAndWait(String msg, Alert.AlertType type) {
         // types: INFORMATION, WARNING et c.
         Alert alert = new Alert(type, msg);
+        alert.setResizable(true);   // the book details can be long
         alert.showAndWait();
     }
 
@@ -79,10 +119,12 @@ public class BooksView extends VBox
         initSearchView(controller);
         initMenus(controller);
 
+        userLabel = new Label();
+
         FlowPane bottomPane = new FlowPane();
         bottomPane.setHgap(10);
         bottomPane.setPadding(new Insets(10, 10, 10, 10));
-        bottomPane.getChildren().addAll(searchModeBox, searchField, searchButton);
+        bottomPane.getChildren().addAll(searchModeBox, searchField, searchButton, userLabel);
 
         BorderPane mainPane = new BorderPane();
         mainPane.setCenter(booksTable);
@@ -91,6 +133,8 @@ public class BooksView extends VBox
 
         this.getChildren().addAll(menuBar, mainPane);
         VBox.setVgrow(mainPane, Priority.ALWAYS);
+
+        showLoggedInUser(null);   // nobody is logged in at the start
     }
 
     private void initBooksTable(Controller controller) {
@@ -105,11 +149,12 @@ public class BooksView extends VBox
         TableColumn<Book, List<Author>> authorsCol = new TableColumn<>("Authors");
         TableColumn<Book, List<Genre>> genresCol = new TableColumn<>("Genres");
         TableColumn<Book, String> ratingCol = new TableColumn<>("My Rating");
-        booksTable.getColumns().addAll(titleCol, isbnCol, publishedCol, authorsCol, genresCol, ratingCol);
+        TableColumn<Book, User> addedByCol = new TableColumn<>("Added by");
+        booksTable.getColumns().addAll(titleCol, isbnCol, publishedCol, authorsCol, genresCol, ratingCol, addedByCol);
         // give title column some extra space
-        titleCol.prefWidthProperty().bind(booksTable.widthProperty().multiply(0.3));
+        titleCol.prefWidthProperty().bind(booksTable.widthProperty().multiply(0.25));
 
-        // define how to fill data for each cell, 
+        // define how to fill data for each cell,
         // get values from Book properties
         titleCol.setCellValueFactory(new PropertyValueFactory<>("title"));
         isbnCol.setCellValueFactory(new PropertyValueFactory<>("isbn"));
@@ -117,19 +162,19 @@ public class BooksView extends VBox
         authorsCol.setCellValueFactory(new PropertyValueFactory<>("authors"));
         genresCol.setCellValueFactory(new PropertyValueFactory<>("genres"));
         ratingCol.setCellValueFactory(new PropertyValueFactory<>("myRatingText")); // my rating, empty if none
+        addedByCol.setCellValueFactory(new PropertyValueFactory<>("addedBy"));     // empty if unknown
 
         // associate the table view with the data
         booksTable.setItems(booksInTable);
 
-        // when the user selects a row, show info about the book's authors
+        // when the user selects a row, show details about the book.
+        // The controller loads the reviews in a background thread and shows
+        // the alert afterwards, so the alert never opens in the middle of the click.
         booksTable.getSelectionModel()
                 .selectedItemProperty()
                 .addListener((obs, oldBook, newBook) -> {
                     if (newBook != null) {
-                        // show the alert after the mouse click is finished.
-                        // If the alert opens in the middle of the click, the table
-                        // misses the next click after the alert is closed.
-                        Platform.runLater(() -> controller.onBookSelected(newBook));
+                        controller.onBookSelected(newBook);
                     }
                 });
     }
@@ -155,13 +200,18 @@ public class BooksView extends VBox
     private void initMenus(Controller controller) {
 
         Menu fileMenu = new Menu("File");
-        MenuItem exitItem = new MenuItem("Exit");
-        exitItem.setOnAction(event -> controller.onExitSelected());
+        loginItem = new MenuItem("Log in");
+        loginItem.setOnAction(event -> showLoginDialog(controller));
+        logoutItem = new MenuItem("Log out");
+        logoutItem.setOnAction(event -> controller.onLogoutSelected());
         MenuItem connectItem = new MenuItem("Connect to Db");
         connectItem.setOnAction(event -> controller.onConnectSelected());
         MenuItem disconnectItem = new MenuItem("Disconnect");
         disconnectItem.setOnAction(event -> controller.onDisconnectSelected());
-        fileMenu.getItems().addAll(exitItem, connectItem, disconnectItem);
+        MenuItem exitItem = new MenuItem("Exit");
+        exitItem.setOnAction(event -> controller.onExitSelected());
+        fileMenu.getItems().addAll(loginItem, logoutItem, new SeparatorMenuItem(),
+                connectItem, disconnectItem, new SeparatorMenuItem(), exitItem);
 
         Menu searchMenu = new Menu("Search");
         MenuItem titleItem = new MenuItem("Title");
@@ -171,13 +221,23 @@ public class BooksView extends VBox
         MenuItem ratingItem = new MenuItem("My Rating");
 
         Menu manageMenu = new Menu("Manage");
-        MenuItem addItem = new MenuItem("Add");
-        addItem.setOnAction(event -> showAddBookDialog(controller));
+        addItem = new MenuItem("Add book");
+        addItem.setOnAction(event -> controller.onAddBookSelected());
 
-        MenuItem rateItem = new MenuItem("Rate selected book");
+        addAuthorItem = new MenuItem("Add author");
+        addAuthorItem.setOnAction(event -> showAddAuthorDialog(controller));
+
+        removeItem = new MenuItem("Remove selected book");
+        removeItem.setOnAction(event -> showRemoveDialog(controller));
+
+        rateItem = new MenuItem("Rate selected book");
         rateItem.setOnAction(event -> showRatingDialog(controller));
 
-        manageMenu.getItems().addAll(addItem, rateItem);
+        reviewItem = new MenuItem("Review selected book");
+        reviewItem.setOnAction(event -> showReviewDialog(controller));
+
+        manageMenu.getItems().addAll(addItem, addAuthorItem, removeItem,
+                new SeparatorMenuItem(), rateItem, reviewItem);
 
         menuBar = new MenuBar();
         menuBar.getMenus().addAll(fileMenu, searchMenu, manageMenu);
@@ -191,7 +251,40 @@ public class BooksView extends VBox
         searchMenu.getItems().addAll(titleItem, isbnItem, authorItem, genreItem, ratingItem);
     }
 
-    private void showAddBookDialog(Controller controller)
+    private void showLoginDialog(Controller controller)
+    {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Log in");
+
+        TextField usernameField = new TextField();
+        PasswordField passwordField = new PasswordField();   // shows dots instead of the password
+
+        VBox content = new VBox(10);
+        content.getChildren().addAll(
+                new Label("Username"), usernameField,
+                new Label("Password"), passwordField
+        );
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+
+        if (dialog.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK)
+        {
+            if (usernameField.getText().isBlank() || passwordField.getText().isEmpty())
+            {
+                showAlertAndWait("Enter username and password!", Alert.AlertType.WARNING);
+                return;
+            }
+            controller.onLoginSelected(usernameField.getText().trim(), passwordField.getText());
+        }
+    }
+
+    /**
+     * Shows the "Add book" dialog.
+     * @param authors all authors to choose from (loaded by the controller)
+     * @param genres  all genres to choose from (loaded by the controller)
+     * @return the new book, or null if the user pressed Cancel or didn't fill in everything
+     */
+    public Book showAddBookDialog(List<Author> authors, List<Genre> genres)
     {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Add Book");
@@ -203,12 +296,12 @@ public class BooksView extends VBox
         // a book can have many authors and genres, so the user can select several (Ctrl + click)
         ListView<Author> authorList = new ListView<>();
         authorList.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-        authorList.getItems().addAll(controller.getAllAuthors()); // only already known authors
+        authorList.getItems().addAll(authors); // only already known authors, new ones via Manage > Add author
         authorList.setPrefHeight(120);
 
         ListView<Genre> genreList = new ListView<>();
         genreList.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-        genreList.getItems().addAll(controller.getAllGenres());
+        genreList.getItems().addAll(genres);
         genreList.setPrefHeight(120);
 
         VBox content = new VBox(10);
@@ -228,39 +321,98 @@ public class BooksView extends VBox
         );
 
         if (dialog.showAndWait().orElse(ButtonType.CANCEL)
-                == ButtonType.OK)
+                != ButtonType.OK)
         {
-            if (titleField.getText().isBlank() || isbnField.getText().isBlank()
-                    || publishedField.getValue() == null
-                    || authorList.getSelectionModel().getSelectedItems().isEmpty()
-                    || genreList.getSelectionModel().getSelectedItems().isEmpty())
+            return null;
+        }
+
+        if (titleField.getText().isBlank() || isbnField.getText().isBlank()
+                || publishedField.getValue() == null
+                || authorList.getSelectionModel().getSelectedItems().isEmpty()
+                || genreList.getSelectionModel().getSelectedItems().isEmpty())
+        {
+            showAlertAndWait("Fill in all fields!", Alert.AlertType.WARNING);
+            return null;
+        }
+
+        Book book = new Book(
+                isbnField.getText(),
+                titleField.getText(),
+                publishedField.getValue()
+        );
+
+        for (Author author : authorList.getSelectionModel().getSelectedItems())
+        { book.addAuthor(author); }
+
+        for (Genre genre : genreList.getSelectionModel().getSelectedItems())
+        { book.addGenre(genre); }
+
+        return book;
+    }
+
+    private void showAddAuthorDialog(Controller controller)
+    {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Add Author");
+
+        TextField nameField = new TextField();
+        DatePicker bornField = new DatePicker();
+
+        VBox content = new VBox(10);
+        content.getChildren().addAll(
+                new Label("Name"), nameField,
+                new Label("Born"), bornField
+        );
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+
+        if (dialog.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK)
+        {
+            if (nameField.getText().isBlank() || bornField.getValue() == null)
             {
                 showAlertAndWait("Fill in all fields!", Alert.AlertType.WARNING);
                 return;
             }
-
-            Book book = new Book(
-                    isbnField.getText(),
-                    titleField.getText(),
-                    publishedField.getValue()
-            );
-
-            for (Author author : authorList.getSelectionModel().getSelectedItems())
-            { book.addAuthor(author); }
-
-            for (Genre genre : genreList.getSelectionModel().getSelectedItems())
-            { book.addGenre(genre); }
-
-            controller.onAddBookSelected(book);
+            controller.onAddAuthorSelected(new Author(nameField.getText().trim(), bornField.getValue()));
         }
     }
 
-    private void showRatingDialog(Controller controller)
+    /**
+     * @return the book that is selected in the table, or null (then a warning is shown)
+     */
+    private Book getSelectedBook()
     {
         Book book = booksTable.getSelectionModel().getSelectedItem();
         if (book == null)
         {
             showAlertAndWait("Search and select a book in the table first!", Alert.AlertType.WARNING);
+        }
+        return book;
+    }
+
+    private void showRemoveDialog(Controller controller)
+    {
+        Book book = getSelectedBook();
+        if (book == null)
+        {
+            return;
+        }
+
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION,
+                "Delete \"" + book.getTitle() + "\"?\nIts ratings and reviews are deleted too.");
+        alert.setTitle("Remove book");
+
+        if (alert.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK)
+        {
+            controller.onRemoveBookSelected(book);
+        }
+    }
+
+    private void showRatingDialog(Controller controller)
+    {
+        Book book = getSelectedBook();
+        if (book == null)
+        {
             return;
         }
 
@@ -273,6 +425,30 @@ public class BooksView extends VBox
         if (rating != null)
         {
             controller.onRateBookSelected(book, rating);
+        }
+    }
+
+    private void showReviewDialog(Controller controller)
+    {
+        Book book = getSelectedBook();
+        if (book == null)
+        {
+            return;
+        }
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Review book");
+        dialog.setHeaderText("Your review of \"" + book.getTitle() + "\"");
+
+        TextArea textArea = new TextArea();
+        textArea.setWrapText(true);
+        textArea.setPrefRowCount(6);
+        dialog.getDialogPane().setContent(textArea);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+
+        if (dialog.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK)
+        {
+            controller.onReviewBookSelected(book, textArea.getText().trim());
         }
     }
 

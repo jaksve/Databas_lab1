@@ -13,6 +13,7 @@ public class Author
     private int authorId;   // ano, the primary key in T_Author. -1 if not saved yet
     private String authorName;
     private LocalDate dateOfBirth;
+    private User addedBy = null;   // the user who added the author, null if unknown
 
     public Author(int authorId, String authorName,
                   LocalDate dateOfBirth)
@@ -58,6 +59,20 @@ public class Author
     public void setDateOfBirth(LocalDate dateOfBirth)
     {
         this.dateOfBirth = dateOfBirth;
+    }
+
+    /**
+     * @return the user who added the author, or null if we don't know
+     *         (authors added before the program had login)
+     */
+    public User getAddedBy()
+    {
+        return addedBy;
+    }
+
+    public void setAddedBy(User addedBy)
+    {
+        this.addedBy = addedBy;
     }
 
     /**

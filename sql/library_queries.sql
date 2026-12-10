@@ -6,3 +6,4 @@ select * from t_author;
 select * from t_book_author;
 select * from t_book;
 select * from t_user;
+select * from t_review;

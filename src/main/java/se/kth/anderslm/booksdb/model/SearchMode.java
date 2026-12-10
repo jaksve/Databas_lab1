@@ -7,8 +7,8 @@ public enum SearchMode {
     Title, ISBN, Author, Rating,Genre;
 
     /**
-     * The text shown in the search box. Rating searches only in the current
-     * user's own ratings, so we call it "My Rating" to make that clear.
+     * The text shown in the search box. Rating searches only in the ratings of
+     * the user who is logged in, so we call it "My Rating" to make that clear.
      */
     @Override
     public String toString()

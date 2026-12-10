@@ -11,7 +11,8 @@ import se.kth.anderslm.booksdb.view.BooksView;
 
 import java.io.IOException;
 
-public class Main extends Application {
+public class Main extends Application
+{
     @Override
     public void start(Stage primaryStage) throws IOException {
         //IBooksDb booksDb = new BooksDbMockImpl(); // model with fake data, for testing the GUI

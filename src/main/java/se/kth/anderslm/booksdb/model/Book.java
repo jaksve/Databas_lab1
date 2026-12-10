@@ -25,6 +25,7 @@ public class Book
     private final ArrayList<Genre> genres;
 
     private int myRating = 0;   // my rating of the book, 1-5. 0 if I haven't rated it
+    private User addedBy = null; // the user who added the book, null if unknown
 
     /**
      * Creates a book with authors and genres. The lists are copied.
@@ -110,8 +111,8 @@ public class Book
 
     /**
      * Sets my rating of the book (read from T_User_Rating).
-     * In grade G there is no login, so "my" rating is the rating of the user 'Guest'.
-     * @param myRating 1-5, or 0 if I haven't rated the book
+     * "My" rating is the rating of the user who is logged in.
+     * @param myRating 1-5, or 0 if I haven't rated the book (or nobody is logged in)
      */
     public void setMyRating(int myRating)
     {
@@ -121,6 +122,20 @@ public class Book
     public int getMyRating()
     {
         return myRating;
+    }
+
+    /**
+     * @return the user who added the book, or null if we don't know
+     *         (books added before the program had login)
+     */
+    public User getAddedBy()
+    {
+        return addedBy;
+    }
+
+    public void setAddedBy(User addedBy)
+    {
+        this.addedBy = addedBy;
     }
 
     /**

@@ -6,6 +6,7 @@
 package se.kth.anderslm.booksdb.model;
 
 import se.kth.anderslm.booksdb.model.exceptions.ConnectionException;
+import se.kth.anderslm.booksdb.model.exceptions.DeleteException;
 import se.kth.anderslm.booksdb.model.exceptions.InsertException;
 import se.kth.anderslm.booksdb.model.exceptions.SelectException;
 
@@ -111,8 +112,9 @@ public class BooksDbMockImpl implements IBooksDb {
     }
 
     @Override
-    public void deleteBook(int bookId) {
+    public void deleteBook(int bookId) throws DeleteException {
         // not implemented in mock implementation
+        throw new DeleteException("deleteBook is not supported by the mock implementation");
     }
 
     // mock data, use when testing the user interface and (parts of) the controller
@@ -135,6 +137,32 @@ public class BooksDbMockImpl implements IBooksDb {
 
     @Override
     public List<Genre> getAllGenres() throws SelectException {
+        return List.of();
+    }
+
+    // login, authors and reviews are not supported by the mock implementation
+
+    @Override
+    public User login(String username, String password) throws SelectException {
+        return null;   // nobody can log in
+    }
+
+    @Override
+    public void logout() {
+    }
+
+    @Override
+    public int addAuthor(Author author) throws InsertException {
+        throw new InsertException("addAuthor is not supported by the mock implementation");
+    }
+
+    @Override
+    public void addReview(Book book, String text) throws InsertException {
+        throw new InsertException("addReview is not supported by the mock implementation");
+    }
+
+    @Override
+    public List<Review> findReviewsByBook(Book book) throws SelectException {
         return List.of();
     }
 }
