@@ -28,6 +28,7 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
             if (connection == null || connection.isClosed())
              {
                  connection = DriverManager.getConnection(serverURL,username,password);
+
                System.out.println(connection.toString());
              }
         }
@@ -64,13 +65,21 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
         }
         String sql = "INSERT INTO library.t_user_rating (bno,uno,rating) VALUES (?, 4, ?)"; //default user (uno = 4) hardcoded.
         try (PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            connection.setAutoCommit(false);
             ps.setInt(1, book.getBookId());
             ps.setInt(2, rating);   // LocalDate -> java.sql.Date
             ps.executeUpdate();
+            connection.commit();
+            connection.setAutoCommit(true);
         } catch (SQLException e) {
+            try {
+                connection.rollback();
+                connection.setAutoCommit(true);
+            } catch (SQLException rollbackEx) {
+                rollbackEx.printStackTrace();   // or: e.addSuppressed(rollbackEx);
+            }
             throw new InsertException("addRating failed for: " + book.getTitle(), e);
         }
-
     }
 
     @Override
@@ -346,10 +355,16 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
                     if (!contained) {
                         List<Author> authorList;
                         List<Genre> genreList;
-                        if (authorName != null)
-                        {authorList = List.of(author);} else {authorList = Collections.emptyList();}
-                        if (gName != null)
-                        {genreList = List.of(genre);} else {genreList = Collections.emptyList();}
+                        if (authorName != null) {
+                            authorList = List.of(author);
+                        } else {
+                            authorList = Collections.emptyList();
+                        }
+                        if (gName != null) {
+                            genreList = List.of(genre);
+                        } else {
+                            genreList = Collections.emptyList();
+                        }
 
                         books.add(new Book(
                                 rs.getInt("bno"),
@@ -368,7 +383,82 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
 
     @Override
     public List<Book> findBooksByRating(int rate) throws SelectException {
-        return List.of();
+        try {
+            ensureConnected();
+        } catch (SQLException e)
+        {
+            throw new SelectException("error connecting to database: ",e);
+        }
+        String sql = """
+    SELECT b.bno, b.isbn, b.title, b.publish_date, a.name AS author_name, g.genre_name, a.ano,a.dob,g.gno
+    FROM library.T_Book b
+    LEFT JOIN library.T_Book_Author ba ON ba.bno = b.bno
+    LEFT JOIN library.T_Author a        ON a.ano = ba.ano
+    LEFT JOIN library.T_Book_Genre bg   ON bg.bno = b.bno
+    LEFT JOIN library.T_Genre g          ON g.gno = bg.gno
+    LEFT JOIN library.T_User_Rating ur  ON ur.bno = b.bno
+    WHERE b.bno IN (
+        SELECT ur2.bno
+        FROM library.T_User_Rating ur2
+        where ur2.rating = ?
+    )
+    ORDER BY b.bno
+    """;
+
+        List<Book> books = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setInt(1, rate);   // substring match, parameter bound safely
+
+            try (ResultSet rs = ps.executeQuery()) {           // <-- no argument here
+                while (rs.next()) {                            // <-- advance row by row
+                    int bno = rs.getInt("bno");
+                    String isbn = rs.getString("isbn");
+                    String bTitle = rs.getString("title");
+                    LocalDate publishDate = rs.getDate("publish_date").toLocalDate();
+                    LocalDate dob = rs.getObject("dob", LocalDate.class);
+                    int authorId = rs.getInt("ano");
+                    String authorName = rs.getString("author_name");
+                    int genreId = rs.getInt("gno");
+                    String gName = rs.getString("genre_name");
+                    Author author = new Author(authorId, authorName, dob);
+                    Genre genre = new Genre(genreId, gName);
+                    boolean contained = false;
+                    for (Book b : books) {
+                        if (isbn.equals(b.getIsbn())) {
+                            contained = true;
+                            if (authorName != null && !b.hasAuthor(author))
+                                b.addAuthor(author);
+                            if (gName != null && !b.hasGenre(genre))
+                                b.addGenre(genre);
+                        }
+                    }
+                    if (!contained) {
+                        List<Author> authorList;
+                        List<Genre> genreList;
+                        if (authorName != null) {
+                            authorList = List.of(author);
+                        } else {
+                            authorList = Collections.emptyList();
+                        }
+                        if (gName != null) {
+                            genreList = List.of(genre);
+                        } else {
+                            genreList = Collections.emptyList();
+                        }
+
+                        books.add(new Book(
+                                rs.getInt("bno"),
+                                rs.getString("isbn"),
+                                rs.getString("title"),
+                                rs.getDate("publish_date").toLocalDate(),
+                                authorList, genreList));
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            throw new SelectException("findBooksByGenre failed for: " + rate, e);
+        }
+        return books;
     }
 
     @Override
@@ -381,6 +471,8 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
         }
         String sql = "INSERT INTO library.t_book (title, publish_date, isbn) VALUES (?, ?, ?)";
         try (PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            connection.setAutoCommit(false);
+
             ps.setString(1, book.getTitle());
             ps.setDate(2, Date.valueOf(book.getPublished()));   // LocalDate -> java.sql.Date
             ps.setString(3, book.getIsbn());
@@ -393,11 +485,20 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
                     int newId = keys.getInt(1);
                     addGenresToBook(newId, book.getGenres());
                     addAuthorsToBook(newId,book.getAuthors());
+                    connection.commit();
+                    connection.setAutoCommit(true);
                     return newId;
                 }
             }
-            throw new InsertException("insert succeeded but no key returned");
+                throw new InsertException("insert succeeded but no key returned");
+
         } catch (SQLException e) {
+            try {
+                connection.rollback();
+                connection.setAutoCommit(true);
+            } catch (SQLException rollbackEx) {
+                rollbackEx.printStackTrace();   // or: e.addSuppressed(rollbackEx);
+            }
             throw new InsertException("addBook failed for: " + book.getTitle(), e);
         }
     }
@@ -415,6 +516,7 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
         String linkBook    = "INSERT INTO library.t_book_author (bno, ano) VALUES (?, ?) ON CONFLICT DO NOTHING";
 
         try {
+            connection.setAutoCommit(false);
             for (Author author : authors) {
                 if (author.getAuthorName() == null || author.getAuthorName().isBlank()) continue;
 
@@ -443,7 +545,15 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
                     }
                 }
             }
+            connection.commit();
+            connection.setAutoCommit(true);
         } catch (SQLException e) {
+            try {
+                connection.rollback();
+                connection.setAutoCommit(true);
+            } catch (SQLException rollbackEx) {
+                rollbackEx.printStackTrace();   // or: e.addSuppressed(rollbackEx);
+            }
             throw new InsertException("addAuthorsToBook failed for book id " + id, e);
         }
     }
@@ -463,6 +573,7 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
 
 
         try {
+            connection.setAutoCommit(false);
             for (Genre genre : genres) {
                 if (genre== null || genre.getGenreName() == null || genre.getGenreName().isBlank()) continue;
 
@@ -491,7 +602,15 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
                     }
                 }
             }
+            connection.commit();
+            connection.setAutoCommit(true);
         } catch (SQLException e) {
+            try {
+                connection.rollback();
+                connection.setAutoCommit(true);
+            } catch (SQLException rollbackEx) {
+                rollbackEx.printStackTrace();   // or: e.addSuppressed(rollbackEx);
+            }
             e.printStackTrace();
             throw new InsertException("addGenresToBook failed for book id " + id, e);
         }
@@ -500,6 +619,7 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
     @Override
     public void deleteBook(int bookId) {
         String sql = "DELETE FROM library.T_Book WHERE bno = "+bookId;
+        //Not implemented for G
 
     }
 
