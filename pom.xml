@@ -67,7 +67,7 @@
                         <!-- Default configuration for running with: mvn clean javafx:run -->
                         <id>default-cli</id>
                         <configuration>
-                            <mainClass>se.kth.anderslm.booksdb_0_1/se.kth.anderslm.booksdb.Main
+                            <mainClass>se.kth.anderslm.booksdb/se.kth.anderslm.booksdb.Main
                             </mainClass>
                             <launcher>app</launcher>
                             <jlinkZipName>app</jlinkZipName>

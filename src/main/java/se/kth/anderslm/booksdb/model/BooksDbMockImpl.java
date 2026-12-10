@@ -137,9 +137,4 @@ public class BooksDbMockImpl implements IBooksDb {
     public List<Genre> getAllGenres() throws SelectException {
         return List.of();
     }
-
-    @Override
-    public void rateBook(int bookId, int userId, int rating) throws InsertException {
-
-    }
 }

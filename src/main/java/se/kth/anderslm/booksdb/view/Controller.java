@@ -1,11 +1,14 @@
 package se.kth.anderslm.booksdb.view;
 
 import javafx.application.Platform;
+import se.kth.anderslm.booksdb.model.Author;
 import se.kth.anderslm.booksdb.model.Book;
+import se.kth.anderslm.booksdb.model.Genre;
 import se.kth.anderslm.booksdb.model.IBooksDb;
 import se.kth.anderslm.booksdb.model.SearchMode;
 import se.kth.anderslm.booksdb.model.exceptions.ConnectionException;
 import se.kth.anderslm.booksdb.model.exceptions.InsertException;
+import se.kth.anderslm.booksdb.model.exceptions.SelectException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,7 +43,7 @@ public class Controller
         }
 
         catch(ConnectionException ce)
-        { booksView.showAlertAndWait("Could not connect to the database", ERROR); }
+        {  ce.printStackTrace(); booksView.showAlertAndWait("Could not connect to the database", ERROR); }
     }
 
     protected void onDisconnectSelected() {
@@ -112,7 +115,7 @@ public class Controller
         }
 
         catch (Exception e)
-        { booksView.showAlertAndWait("Database error.",ERROR);}
+        { booksView.showAlertAndWait("Database error: " + e.getMessage(), ERROR);}
     }
 
     protected void onAddBookSelected(Book book)
@@ -124,10 +127,71 @@ public class Controller
             booksView.showAlertAndWait("Book added! ID: " + bookId, INFORMATION);
         }
         catch (InsertException e)
-        {booksView.showAlertAndWait("Could not add book", ERROR);
+        {booksView.showAlertAndWait("Could not add book: " + e.getMessage(), ERROR);
         }
     }
 
-    // TODO:
-    // Add methods for all types of user interaction
+    protected void onRateBookSelected(Book book, int rating)
+    {
+        try
+        {
+            booksDb.addRating(rating, book);
+            booksView.showAlertAndWait("You rated \"" + book.getTitle() + "\" with " + rating, INFORMATION);
+        }
+        catch (InsertException e)
+        { booksView.showAlertAndWait("Could not rate book: " + e.getMessage(), ERROR); }
+    }
+
+    /**
+     * Shows detailed information about the authors of the selected book.
+     */
+    protected void onBookSelected(Book book)
+    {
+        String info = "Authors of \"" + book.getTitle() + "\":\n\n";
+
+        List<Author> authors = book.getAuthors();
+        if (authors.isEmpty())
+        { info += "No authors registered for this book."; }
+
+        for (Author author : authors)
+        {
+            info += "Name: " + author.getAuthorName() + "\n"
+                    + "Born: " + author.getDateOfBirth() + "\n"
+                    + "Author id: " + author.getAuthorId() + "\n\n";
+        }
+
+        booksView.showAlertAndWait(info, INFORMATION);
+    }
+
+    /**
+     * Gets all authors from the database, used in the "Add book" dialog.
+     * Returns an empty list if something goes wrong.
+     */
+    protected List<Author> getAllAuthors()
+    {
+        try
+        { return booksDb.getAllAuthors(); }
+
+        catch (SelectException e)
+        {
+            booksView.showAlertAndWait("Could not load authors: " + e.getMessage(), ERROR);
+            return new ArrayList<>();
+        }
+    }
+
+    /**
+     * Gets all genres from the database, used in the "Add book" dialog.
+     * Returns an empty list if something goes wrong.
+     */
+    protected List<Genre> getAllGenres()
+    {
+        try
+        { return booksDb.getAllGenres(); }
+
+        catch (SelectException e)
+        {
+            booksView.showAlertAndWait("Could not load genres: " + e.getMessage(), ERROR);
+            return new ArrayList<>();
+        }
+    }
 }

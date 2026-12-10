@@ -29,29 +29,51 @@ public interface IBooksDb {
     
     void disconnect() throws ConnectionException;
 
+    /**
+     * Give a book a rating (1-5).
+     */
     void addRating (int rating, Book book) throws InsertException;
-    
+
+    /**
+     * Find books whose title contains the given text (case insensitive).
+     */
     List<Book> findBooksByTitle(String title) throws SelectException;
 
+    /**
+     * Find books whose isbn contains the given text.
+     */
     List<Book> findBooksByIsbn(String isbn) throws SelectException;
 
+    /**
+     * Find books written by an author whose name contains the given text.
+     */
     List<Book> findBooksByAuthor(String author_name) throws SelectException;
 
+    /**
+     * Find books with a genre whose name contains the given text.
+     */
     List<Book> findBooksByGenre(String genre) throws SelectException;
 
+    /**
+     * Find books that have been given the rating rate.
+     */
     List<Book> findBooksByRating(int rate) throws SelectException;
 
+    /**
+     * Add a new book with its authors and genres (one transaction).
+     * @return the id of the new book
+     */
     int addBook(Book book) throws InsertException;
 
     void deleteBook(int bookId);
 
-    //For testing
-
+    /**
+     * All authors in the database, used when adding a book.
+     */
     List<Author> getAllAuthors() throws SelectException;
 
+    /**
+     * All genres in the database, used when adding a book.
+     */
     List<Genre> getAllGenres() throws SelectException;
-
-    void rateBook(int bookId, int userId, int rating) throws InsertException;
-
-    // TODO: Add abstract methods for all inserts, deletes and queries mentioned in the assignment
 }

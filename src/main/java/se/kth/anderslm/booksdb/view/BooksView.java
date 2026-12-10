@@ -17,7 +17,6 @@ import se.kth.anderslm.booksdb.model.SearchMode;
 
 import se.kth.anderslm.booksdb.model.Author;
 import se.kth.anderslm.booksdb.model.Genre;
-import java.time.LocalDate;
 
 import java.sql.Date;
 import java.util.List;
@@ -75,7 +74,7 @@ public class BooksView extends VBox
         booksInTable = FXCollections.observableArrayList();
 
         // init views and event handlers
-        initBooksTable();
+        initBooksTable(controller);
         initSearchView(controller);
         initMenus(controller);
 
@@ -93,7 +92,7 @@ public class BooksView extends VBox
         VBox.setVgrow(mainPane, Priority.ALWAYS);
     }
 
-    private void initBooksTable() {
+    private void initBooksTable(Controller controller) {
         booksTable = new TableView<>();
         booksTable.setEditable(false); // don't allow user updates (yet)
         booksTable.setPlaceholder(new Label("No rows to display"));
@@ -102,24 +101,30 @@ public class BooksView extends VBox
         TableColumn<Book, String> titleCol = new TableColumn<>("Title");
         TableColumn<Book, String> isbnCol = new TableColumn<>("ISBN");
         TableColumn<Book, Date> publishedCol = new TableColumn<>("Published");
-        booksTable.getColumns().addAll(titleCol, isbnCol, publishedCol);
+        TableColumn<Book, List<Author>> authorsCol = new TableColumn<>("Authors");
+        TableColumn<Book, List<Genre>> genresCol = new TableColumn<>("Genres");
+        booksTable.getColumns().addAll(titleCol, isbnCol, publishedCol, authorsCol, genresCol);
         // give title column some extra space
-        titleCol.prefWidthProperty().bind(booksTable.widthProperty().multiply(0.5));
+        titleCol.prefWidthProperty().bind(booksTable.widthProperty().multiply(0.3));
 
         // define how to fill data for each cell, 
         // get values from Book properties
         titleCol.setCellValueFactory(new PropertyValueFactory<>("title"));
         isbnCol.setCellValueFactory(new PropertyValueFactory<>("isbn"));
         publishedCol.setCellValueFactory(new PropertyValueFactory<>("published"));
+        authorsCol.setCellValueFactory(new PropertyValueFactory<>("authors"));
+        genresCol.setCellValueFactory(new PropertyValueFactory<>("genres"));
 
         // associate the table view with the data
         booksTable.setItems(booksInTable);
 
-        // an example on how to detect which row the user selects
+        // when the user selects a row, show info about the book's authors
         booksTable.getSelectionModel()
-                .selectedIndexProperty()
-                .addListener((obs, oldIndex, newIndex) -> {
-                    System.out.println("Selected row: " + newIndex.intValue());
+                .selectedItemProperty()
+                .addListener((obs, oldBook, newBook) -> {
+                    if (newBook != null) {
+                        controller.onBookSelected(newBook);
+                    }
                 });
     }
 
@@ -163,9 +168,12 @@ public class BooksView extends VBox
         MenuItem addItem = new MenuItem("Add");
         addItem.setOnAction(event -> showAddBookDialog(controller));
 
+        MenuItem rateItem = new MenuItem("Rate selected book");
+        rateItem.setOnAction(event -> showRatingDialog(controller));
+
         MenuItem removeItem = new MenuItem("Remove");
         MenuItem updateItem = new MenuItem("Update");
-        manageMenu.getItems().addAll(addItem, removeItem, updateItem);
+        manageMenu.getItems().addAll(addItem, rateItem, removeItem, updateItem);
 
         menuBar = new MenuBar();
         menuBar.getMenus().addAll(fileMenu, searchMenu, manageMenu);
@@ -190,19 +198,16 @@ public class BooksView extends VBox
         TextField isbnField = new TextField();
         DatePicker publishedField = new DatePicker();
 
-        ComboBox<Author> authorBox = new ComboBox<>();
-        ComboBox<Genre> genreBox = new ComboBox<>();
+        // a book can have many authors and genres, so the user can select several (Ctrl + click)
+        ListView<Author> authorList = new ListView<>();
+        authorList.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        authorList.getItems().addAll(controller.getAllAuthors()); // only already known authors
+        authorList.setPrefHeight(120);
 
-        // Temporary test data
-        authorBox.getItems().addAll(
-                new Author("Geordie Greep", LocalDate.of(1970, 2, 3)),
-                new Author("Karl Ove Knausgård", LocalDate.of(1969, 12, 6)) );
-
-        genreBox.getItems().addAll(
-                new Genre("Poetry"),
-                new Genre("Cooking"),
-                new Genre("Dungeon Novel")
-        );
+        ListView<Genre> genreList = new ListView<>();
+        genreList.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        genreList.getItems().addAll(controller.getAllGenres());
+        genreList.setPrefHeight(120);
 
         VBox content = new VBox(10);
 
@@ -210,8 +215,8 @@ public class BooksView extends VBox
                 new Label("Title"), titleField,
                 new Label("ISBN"), isbnField,
                 new Label("Published"), publishedField,
-                new Label("Author"), authorBox,
-                new Label("Genre"), genreBox
+                new Label("Authors (Ctrl + click to select several)"), authorList,
+                new Label("Genres (Ctrl + click to select several)"), genreList
         );
 
         dialog.getDialogPane().setContent(content);
@@ -225,8 +230,8 @@ public class BooksView extends VBox
         {
             if (titleField.getText().isBlank() || isbnField.getText().isBlank()
                     || publishedField.getValue() == null
-                    || authorBox.getValue() == null
-                    || genreBox.getValue() == null)
+                    || authorList.getSelectionModel().getSelectedItems().isEmpty()
+                    || genreList.getSelectionModel().getSelectedItems().isEmpty())
             {
                 showAlertAndWait("Fill in all fields!", Alert.AlertType.WARNING);
                 return;
@@ -238,10 +243,34 @@ public class BooksView extends VBox
                     publishedField.getValue()
             );
 
-            book.addAuthor(authorBox.getValue());
-            book.addGenre(genreBox.getValue());
+            for (Author author : authorList.getSelectionModel().getSelectedItems())
+            { book.addAuthor(author); }
+
+            for (Genre genre : genreList.getSelectionModel().getSelectedItems())
+            { book.addGenre(genre); }
 
             controller.onAddBookSelected(book);
+        }
+    }
+
+    private void showRatingDialog(Controller controller)
+    {
+        Book book = booksTable.getSelectionModel().getSelectedItem();
+        if (book == null)
+        {
+            showAlertAndWait("Search and select a book in the table first!", Alert.AlertType.WARNING);
+            return;
+        }
+
+        ChoiceDialog<Integer> dialog = new ChoiceDialog<>(5, 1, 2, 3, 4, 5);
+        dialog.setTitle("Rate book");
+        dialog.setHeaderText("Rate \"" + book.getTitle() + "\"");
+        dialog.setContentText("Rating (1-5):");
+
+        Integer rating = dialog.showAndWait().orElse(null);
+        if (rating != null)
+        {
+            controller.onRateBookSelected(book, rating);
         }
     }
 

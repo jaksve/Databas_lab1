@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS T_User(
 CREATE TABLE IF NOT EXISTS T_User_Rating(
     	bno INT NOT NULL,
     	uno INT NOT NULL,
-	rating INT NOT NULL,
+	rating INT NOT NULL CHECK (rating BETWEEN 1 AND 5),
 	PRIMARY KEY (bno,uno),
 	FOREIGN KEY (uno) REFERENCES T_User(uno),
 	FOREIGN KEY (bno) REFERENCES T_book(bno)

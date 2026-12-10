@@ -9,6 +9,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * Implementation of IBooksDb for a PostgreSQL database, using JDBC.
+ * All filtering is done in the database with PreparedStatements.
+ * Every statement and result set is closed with try-with-resources.
+ */
 public class BooksDbPostgreSQLImpl implements IBooksDb
 {
     private String database = "library_db";
@@ -18,7 +23,6 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
     private String password = System.getenv("BOOKSDB_PASSWORD");
 
     private Connection connection = null;
-    private Object system;
 
     @Override
     public void connect() throws ConnectionException
@@ -35,8 +39,7 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
 
         catch (SQLException e)
         {
-                e.printStackTrace();
-             new ConnectionException("Can't connect to server.", e); }
+            throw new ConnectionException("Can't connect to server.", e); }
 
     }
 
@@ -55,6 +58,12 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
 
     }
 
+    /**
+     * Rates a book. For grade G there is no login, so the rating is saved
+     * for the user 'Guest' (created in populate_library_tables.sql).
+     * If Guest has already rated the book, the old rating is replaced.
+     * This is a single statement, so no explicit transaction is needed.
+     */
     @Override
     public void addRating(int rating, Book book) throws InsertException{
         try {
@@ -63,21 +72,16 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
         {
             throw new InsertException("error connecting to database: ",e);
         }
-        String sql = "INSERT INTO library.t_user_rating (bno,uno,rating) VALUES (?, 4, ?)"; //default user (uno = 4) hardcoded.
-        try (PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            connection.setAutoCommit(false);
+        String sql = """
+    INSERT INTO library.t_user_rating (bno, uno, rating)
+    VALUES (?, (SELECT uno FROM library.t_user WHERE name = 'Guest'), ?)
+    ON CONFLICT (bno, uno) DO UPDATE SET rating = EXCLUDED.rating
+    """;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
             ps.setInt(1, book.getBookId());
-            ps.setInt(2, rating);   // LocalDate -> java.sql.Date
+            ps.setInt(2, rating);
             ps.executeUpdate();
-            connection.commit();
-            connection.setAutoCommit(true);
         } catch (SQLException e) {
-            try {
-                connection.rollback();
-                connection.setAutoCommit(true);
-            } catch (SQLException rollbackEx) {
-                rollbackEx.printStackTrace();   // or: e.addSuppressed(rollbackEx);
-            }
             throw new InsertException("addRating failed for: " + book.getTitle(), e);
         }
     }
@@ -119,14 +123,13 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
                     String genreName = rs.getString("genre_name");
                     Author author =new Author(authorId,authorName,dob);
                     Genre genre = new Genre(genreId,genreName);
-                    System.out.println(author.getAuthorName());
                     boolean contained = false;
                     for (Book b : books) {
                         if (isbn.equals(b.getIsbn())) {
                             contained = true;
-                            if(!b.hasAuthor(author))
+                            if(authorName != null && !b.hasAuthor(author))
                                 b.addAuthor(author);
-                            if(!b.hasGenre(genre))
+                            if(genreName != null && !b.hasGenre(genre))
                                 b.addGenre(genre);
                         }
                     }
@@ -191,23 +194,21 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
                     Genre genre = new Genre(genreId,genreName);
 
                     boolean contained = false;
-                    if (genre == null)
-                        System.out.println("genre is null");
                     for (Book b : books) {
-                        if (isbn.equals(b.getIsbn())) {
+                        if (bisbn.equals(b.getIsbn())) {
                             contained = true;
-                            if(author != null && !b.hasAuthor(author))
+                            if(authorName != null && !b.hasAuthor(author))
                                 b.addAuthor(author);
-                            if(genre != null &&!b.hasGenre(genre))
+                            if(genreName != null && !b.hasGenre(genre))
                                 b.addGenre(genre);
                         }
                     }
                     if (!contained) {
                         List<Author> authorList;
                         List<Genre> genreList;
-                        if (genre != null)
+                        if (genreName != null)
                         {genreList = List.of(genre);} else {genreList = Collections.emptyList();}
-                        if (genre != null)
+                        if (authorName != null)
                         {authorList = List.of(author);} else {authorList = Collections.emptyList();}
                         books.add(new Book(
                                 rs.getInt("bno"),
@@ -396,7 +397,6 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
     LEFT JOIN library.T_Author a        ON a.ano = ba.ano
     LEFT JOIN library.T_Book_Genre bg   ON bg.bno = b.bno
     LEFT JOIN library.T_Genre g          ON g.gno = bg.gno
-    LEFT JOIN library.T_User_Rating ur  ON ur.bno = b.bno
     WHERE b.bno IN (
         SELECT ur2.bno
         FROM library.T_User_Rating ur2
@@ -456,11 +456,16 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
                 }
             }
         } catch (SQLException e) {
-            throw new SelectException("findBooksByGenre failed for: " + rate, e);
+            throw new SelectException("findBooksByRating failed for: " + rate, e);
         }
         return books;
     }
 
+    /**
+     * Adds a book together with its authors and genres in ONE transaction.
+     * If anything goes wrong, everything is rolled back.
+     * @return the id (bno) of the new book
+     */
     @Override
     public int addBook(Book book) throws InsertException {
         try {
@@ -478,19 +483,18 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
             ps.setString(3, book.getIsbn());
             ps.executeUpdate();
 
+            int newId;
             try (ResultSet keys = ps.getGeneratedKeys()) {       // get the generated bno back
-                if (keys.next()) {
-                    //get
-
-                    int newId = keys.getInt(1);
-                    addGenresToBook(newId, book.getGenres());
-                    addAuthorsToBook(newId,book.getAuthors());
-                    connection.commit();
-                    connection.setAutoCommit(true);
-                    return newId;
+                if (!keys.next()) {
+                    throw new SQLException("insert succeeded but no key returned");
                 }
+                newId = keys.getInt(1);
             }
-                throw new InsertException("insert succeeded but no key returned");
+            addGenresToBook(newId, book.getGenres());
+            addAuthorsToBook(newId, book.getAuthors());
+            connection.commit();
+            connection.setAutoCommit(true);
+            return newId;
 
         } catch (SQLException e) {
             try {
@@ -502,117 +506,92 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
             throw new InsertException("addBook failed for: " + book.getTitle(), e);
         }
     }
-    public void addAuthorsToBook(int id, List<Author> authors ) throws  InsertException
+
+    /**
+     * Links authors to a book. Called from addBook, inside its transaction,
+     * so this method does not commit or roll back by itself.
+     * An author that is not in the database yet is inserted.
+     */
+    private void addAuthorsToBook(int id, List<Author> authors) throws SQLException
     {
-        try {
-            ensureConnected();
-        } catch (SQLException e) {
-            throw new InsertException("error connecting to database: ", e);
-        }
         if (authors == null || authors.isEmpty()) return;
 
         String findAuthor  = "SELECT ano FROM library.t_author WHERE name = ?";
         String insertAuthor = "INSERT INTO library.t_author (name, dob) VALUES (?, ?)";
         String linkBook    = "INSERT INTO library.t_book_author (bno, ano) VALUES (?, ?) ON CONFLICT DO NOTHING";
 
-        try {
-            connection.setAutoCommit(false);
-            for (Author author : authors) {
-                if (author.getAuthorName() == null || author.getAuthorName().isBlank()) continue;
+        for (Author author : authors) {
+            if (author.getAuthorName() == null || author.getAuthorName().isBlank()) continue;
 
-                Integer ano = null;
+            Integer ano = author.getAuthorId() > 0 ? author.getAuthorId() : null;   // known author from the db
+            if (ano == null) {
                 try (PreparedStatement ps = connection.prepareStatement(findAuthor)) {   // reuse existing author
                     ps.setString(1, author.getAuthorName());
                     try (ResultSet rs = ps.executeQuery()) {
                         if (rs.next()) ano = rs.getInt(1);
                     }
                 }
-                if (ano == null) {                                                       // create new author
-                    try (PreparedStatement ps = connection.prepareStatement(insertAuthor, Statement.RETURN_GENERATED_KEYS)) {
-                        ps.setString(1, author.getAuthorName());
-                        ps.setDate(2, Date.valueOf(author.getDateOfBirth()));  // see note: dob is NOT NULL but we only have a name
-                        ps.executeUpdate();
-                        try (ResultSet keys = ps.getGeneratedKeys()) {
-                            if (keys.next()) ano = keys.getInt(1);
-                        }
-                    }
-                }
-                if (ano != null) {                                                       // link book <-> author
-                    try (PreparedStatement ps = connection.prepareStatement(linkBook)) {
-                        ps.setInt(1, id);
-                        ps.setInt(2, ano);
-                        ps.executeUpdate();
+            }
+            if (ano == null) {                                                       // create new author
+                try (PreparedStatement ps = connection.prepareStatement(insertAuthor, Statement.RETURN_GENERATED_KEYS)) {
+                    ps.setString(1, author.getAuthorName());
+                    ps.setDate(2, Date.valueOf(author.getDateOfBirth()));
+                    ps.executeUpdate();
+                    try (ResultSet keys = ps.getGeneratedKeys()) {
+                        if (keys.next()) ano = keys.getInt(1);
                     }
                 }
             }
-            connection.commit();
-            connection.setAutoCommit(true);
-        } catch (SQLException e) {
-            try {
-                connection.rollback();
-                connection.setAutoCommit(true);
-            } catch (SQLException rollbackEx) {
-                rollbackEx.printStackTrace();   // or: e.addSuppressed(rollbackEx);
+            if (ano != null) {                                                       // link book <-> author
+                try (PreparedStatement ps = connection.prepareStatement(linkBook)) {
+                    ps.setInt(1, id);
+                    ps.setInt(2, ano);
+                    ps.executeUpdate();
+                }
             }
-            throw new InsertException("addAuthorsToBook failed for book id " + id, e);
         }
     }
 
-    public void addGenresToBook(int id, List<Genre> genres) throws InsertException
+    /**
+     * Links genres to a book. Called from addBook, inside its transaction,
+     * so this method does not commit or roll back by itself.
+     * A genre that is not in the database yet is inserted.
+     */
+    private void addGenresToBook(int id, List<Genre> genres) throws SQLException
     {
-        try {
-            ensureConnected();
-        } catch (SQLException e) {
-            throw new InsertException("error connecting to database: ", e);
-        }
         if (genres == null || genres.isEmpty()) return;
 
         String findGenre   = "SELECT gno FROM library.t_genre WHERE genre_name = ?";
         String insertGenre = "INSERT INTO library.t_genre (genre_name) VALUES (?) RETURNING gno";
         String linkBook    = "INSERT INTO library.t_book_genre (bno, gno) VALUES (?, ?) ON CONFLICT DO NOTHING";
 
+        for (Genre genre : genres) {
+            if (genre== null || genre.getGenreName() == null || genre.getGenreName().isBlank()) continue;
 
-        try {
-            connection.setAutoCommit(false);
-            for (Genre genre : genres) {
-                if (genre== null || genre.getGenreName() == null || genre.getGenreName().isBlank()) continue;
-
-                Integer gno = genre.getGenreId() > 0 ? genre.getGenreId() : null;
-                if (gno == null) {
-                    try (PreparedStatement ps = connection.prepareStatement(findGenre)) {
-                        ps.setString(1, genre.getGenreName());
-                        try (ResultSet rs = ps.executeQuery()) {
-                            if (rs.next()) gno = rs.getInt(1);
-                        }
-                    }
-                }
-                if (gno == null) {
-                    try (PreparedStatement ps = connection.prepareStatement(insertGenre)) {
-                        ps.setString(1, genre.getGenreName());
-                        try (ResultSet rs = ps.executeQuery()) {                           // RETURNING gno
-                            if (rs.next()) gno = rs.getInt(1);
-                        }
-                    }
-                }
-                if (gno != null) {
-                    try (PreparedStatement ps = connection.prepareStatement(linkBook)) {
-                        ps.setInt(1, id);
-                        ps.setInt(2, gno);
-                        ps.executeUpdate();
+            Integer gno = genre.getGenreId() > 0 ? genre.getGenreId() : null;
+            if (gno == null) {
+                try (PreparedStatement ps = connection.prepareStatement(findGenre)) {
+                    ps.setString(1, genre.getGenreName());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) gno = rs.getInt(1);
                     }
                 }
             }
-            connection.commit();
-            connection.setAutoCommit(true);
-        } catch (SQLException e) {
-            try {
-                connection.rollback();
-                connection.setAutoCommit(true);
-            } catch (SQLException rollbackEx) {
-                rollbackEx.printStackTrace();   // or: e.addSuppressed(rollbackEx);
+            if (gno == null) {
+                try (PreparedStatement ps = connection.prepareStatement(insertGenre)) {
+                    ps.setString(1, genre.getGenreName());
+                    try (ResultSet rs = ps.executeQuery()) {                           // RETURNING gno
+                        if (rs.next()) gno = rs.getInt(1);
+                    }
+                }
             }
-            e.printStackTrace();
-            throw new InsertException("addGenresToBook failed for book id " + id, e);
+            if (gno != null) {
+                try (PreparedStatement ps = connection.prepareStatement(linkBook)) {
+                    ps.setInt(1, id);
+                    ps.setInt(2, gno);
+                    ps.executeUpdate();
+                }
+            }
         }
     }
 
@@ -623,19 +602,53 @@ public class BooksDbPostgreSQLImpl implements IBooksDb
 
     }
 
+    /**
+     * Returns all authors, used in the "Add book" dialog.
+     */
     @Override
     public List<Author> getAllAuthors() throws SelectException {
-        return List.of();
+        try {
+            ensureConnected();
+        } catch (SQLException e)
+        {
+            throw new SelectException("error connecting to database: ",e);
+        }
+        String sql = "SELECT ano, name, dob FROM library.T_Author ORDER BY name";
+        List<Author> authors = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                authors.add(new Author(rs.getInt("ano"), rs.getString("name"),
+                        rs.getObject("dob", LocalDate.class)));
+            }
+        } catch (SQLException e) {
+            throw new SelectException("getAllAuthors failed", e);
+        }
+        return authors;
     }
 
+    /**
+     * Returns all genres, used in the "Add book" dialog.
+     */
     @Override
     public List<Genre> getAllGenres() throws SelectException {
-        return List.of();
-    }
-
-    @Override
-    public void rateBook(int bookId, int userId, int rating) throws InsertException {
-
+        try {
+            ensureConnected();
+        } catch (SQLException e)
+        {
+            throw new SelectException("error connecting to database: ",e);
+        }
+        String sql = "SELECT gno, genre_name FROM library.T_Genre ORDER BY genre_name";
+        List<Genre> genres = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                genres.add(new Genre(rs.getInt("gno"), rs.getString("genre_name")));
+            }
+        } catch (SQLException e) {
+            throw new SelectException("getAllGenres failed", e);
+        }
+        return genres;
     }
 
     private static String escapeLike(String s) {
