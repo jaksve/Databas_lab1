@@ -49,6 +49,21 @@ public class BooksDbMockImpl implements IBooksDb {
     }
 
     @Override
+    public List<Book> findBooksByAuthor(String author_name) throws SelectException {
+        return List.of();
+    }
+
+    @Override
+    public List<Book> findBooksByGenre(String genre) throws SelectException {
+        return List.of();
+    }
+
+    @Override
+    public List<Book> findBooksByRating(int rate) throws SelectException {
+        return List.of();
+    }
+
+    @Override
     public void disconnect() throws ConnectionException {
         // not used in mock implementation
         try {
@@ -56,6 +71,11 @@ public class BooksDbMockImpl implements IBooksDb {
         } catch (SQLException e) {
             throw new ConnectionException("Error on disconnect", e);
         }
+    }
+
+    @Override
+    public void addRating(int rating, Book book) throws InsertException {
+
     }
 
     @Override
@@ -91,7 +111,7 @@ public class BooksDbMockImpl implements IBooksDb {
     }
 
     @Override
-    public void deleteBoook(int bookId) {
+    public void deleteBook(int bookId) {
         // not implemented in mock implementation
     }
 
@@ -107,4 +127,19 @@ public class BooksDbMockImpl implements IBooksDb {
             new Book(8, "345678901", "Shuggie Bain", LocalDate.of(2020, 1, 1)),
             new Book(9, "345678912", "Microserfs", LocalDate.of(1988, 1, 1)),
     };
+
+    @Override
+    public List<Author> getAllAuthors() throws SelectException {
+        return List.of();
+    }
+
+    @Override
+    public List<Genre> getAllGenres() throws SelectException {
+        return List.of();
+    }
+
+    @Override
+    public void rateBook(int bookId, int userId, int rating) throws InsertException {
+
+    }
 }

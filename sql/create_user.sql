@@ -1,0 +1,12 @@
+
+
+
+CREATE USER "BOOKSDB_USER" WITH PASSWORD 'BOOKSDB_PASSWORD';
+
+GRANT CONNECT ON library_db   TO "BOOKSDB_USER";
+
+
+GRANT USAGE ON SCHEMA library TO "BOOKSDB_USER";
+
+-- 4. Allow select, insert, edit (update), and delete on all existing tables
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA library TO "BOOKSDB_USER";
